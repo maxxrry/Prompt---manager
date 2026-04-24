@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Gestor de Prompts — Maxi</title>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #ffffff; --bg2: #f5f5f3; --bg3: #ededeb;
+    --text: #1a1a18; --text2: #6b6b67; --text3: #9e9e9a;
+    --border: rgba(0,0,0,0.1); --border2: rgba(0,0,0,0.18);
+    --success: #2d7a3a; --danger: #c0392b;
+    --radius: 8px; --radius-lg: 12px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1e1e1c; --bg2: #2a2a28; --bg3: #333331;
+      --text: #f0f0ec; --text2: #a0a09c; --text3: #6b6b67;
+      --border: rgba(255,255,255,0.1); --border2: rgba(255,255,255,0.18);
+      --success: #5dba6e; --danger: #e57373;
+    }
+  }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: var(--bg2); color: var(--text); min-height: 100vh; display: flex; justify-content: center; padding: 2rem 1rem; }
+  .app { width: 100%; max-width: 680px; }
+  h1 { font-size: 20px; font-weight: 600; margin-bottom: 1.5rem; color: var(--text); }
+  h1 span { font-weight: 400; color: var(--text2); font-size: 14px; margin-left: 8px; }
+  .tabs { display: flex; gap: 4px; border-bottom: 0.5px solid var(--border); margin-bottom: 1.5rem; }
+  .tab { padding: 8px 16px; font-size: 13px; font-weight: 500; cursor: pointer; border: none; background: none; color: var(--text2); border-bottom: 2px solid transparent; margin-bottom: -0.5px; transition: all 0.15s; }
+  .tab.active { color: var(--text); border-bottom-color: var(--text); }
+  .tab:hover:not(.active) { color: var(--text); }
+  .panel { display: none; }
+  .panel.active { display: block; }
+  textarea { width: 100%; font-family: inherit; font-size: 14px; line-height: 1.6; resize: vertical; min-height: 110px; padding: 12px; border: 0.5px solid var(--border2); border-radius: var(--radius); background: var(--bg); color: var(--text); outline: none; transition: border-color 0.15s; }
+  textarea:focus { border-color: var(--text3); }
+  textarea.result { min-height: 130px; background: var(--bg2); }
+  .row { display: flex; gap: 8px; align-items: center; margin-top: 8px; flex-wrap: wrap; }
+  select { font-family: inherit; font-size: 13px; padding: 7px 10px; border: 0.5px solid var(--border2); border-radius: var(--radius); background: var(--bg); color: var(--text); cursor: pointer; }
+  .btn { font-family: inherit; font-size: 13px; font-weight: 500; padding: 7px 14px; border: 0.5px solid var(--border2); border-radius: var(--radius); background: transparent; color: var(--text); cursor: pointer; transition: background 0.1s; white-space: nowrap; }
+  .btn:hover { background: var(--bg3); }
+  .btn:active { transform: scale(0.98); }
+  .btn.primary { background: var(--text); color: var(--bg); border-color: var(--text); }
+  .btn.primary:hover { opacity: 0.85; }
+  .btn:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+  .label { font-size: 11px; font-weight: 600; color: var(--text2); margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.05em; }
+  .section { margin-bottom: 1.25rem; }
+  .card { background: var(--bg); border: 0.5px solid var(--border); border-radius: var(--radius-lg); padding: 14px 16px; margin-bottom: 10px; }
+  .card-title { font-size: 14px; font-weight: 500; color: var(--text); margin-bottom: 4px; display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+  .badge { font-size: 11px; padding: 2px 8px; border-radius: 99px; border: 0.5px solid var(--border); color: var(--text2); white-space: nowrap; flex-shrink: 0; }
+  .card-actions { display: flex; gap: 6px; margin-top: 10px; }
+  .status { font-size: 12px; color: var(--text2); padding: 6px 0; min-height: 28px; }
+  .status.ok { color: var(--success); }
+  .status.err { color: var(--danger); }
+  .empty { text-align: center; padding: 2rem 1rem; color: var(--text2); font-size: 14px; line-height: 1.6; }
+  .tpl-card { background: var(--bg2); border: 0.5px solid var(--border); border-radius: var(--radius); padding: 12px 14px; margin-bottom: 8px; cursor: pointer; transition: background 0.1s; }
+  .tpl-card:hover { background: var(--bg); border-color: var(--border2); }
+  .tpl-title { font-size: 13px; font-weight: 500; margin-bottom: 3px; color: var(--text); }
+  .tpl-preview { font-size: 12px; color: var(--text2); line-height: 1.4; }
+  .search { width: 100%; font-family: inherit; font-size: 13px; padding: 8px 12px; border: 0.5px solid var(--border2); border-radius: var(--radius); background: var(--bg); color: var(--text); outline: none; margin-bottom: 12px; }
+  .search:focus { border-color: var(--text3); }
+  .divider { height: 0.5px; background: var(--border); margin: 1rem 0; }
+  .tip { font-size: 12px; color: var(--text2); background: var(--bg2); border-radius: var(--radius); padding: 8px 12px; margin-top: 8px; line-height: 1.5; }
+  .char-count { font-size: 11px; color: var(--text3); text-align: right; margin-top: 3px; }
+  .spin { display: inline-block; animation: spin 0.8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .cat-label { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text3); margin: 1rem 0 6px; }
+  .api-note { font-size: 12px; color: var(--text2); background: var(--bg3); border-radius: var(--radius); padding: 10px 14px; margin-bottom: 1rem; line-height: 1.5; }
+  .api-note input { width: 100%; font-family: inherit; font-size: 12px; padding: 6px 10px; border: 0.5px solid var(--border2); border-radius: var(--radius); background: var(--bg); color: var(--text); margin-top: 6px; outline: none; }
+</style>
+</head>
+<body>
+<div class="app">
+  <h1>Gestor de Prompts <span>by Maxi</span></h1>
+
+  <div class="api-note">
+    Para usar el mejorador con IA, ingresa tu API key de Anthropic.
+    <a href="https://console.anthropic.com/settings/keys" target="_blank" style="color: inherit;">Obtener key →</a>
+    <input type="password" id="api-key" placeholder="sk-ant-..." />
+  </div>
+
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab('mejorar')">Mejorar prompt</button>
+    <button class="tab" onclick="switchTab('biblioteca')">Biblioteca</button>
+    <button class="tab" onclick="switchTab('plantillas')">Plantillas</button>
+  </div>
+
+  <!-- Panel: Mejorar -->
+  <div id="panel-mejorar" class="panel active">
+    <div class="section">
+      <div class="label">Tu prompt en borrador</div>
+      <textarea id="input-prompt" placeholder="Escribe tu prompt aquí, aunque esté muy básico..." oninput="updateCount()"></textarea>
+      <div class="char-count" id="char-count">0 caracteres</div>
+    </div>
+    <div class="row">
+      <select id="mejora-tipo">
+        <option value="general">Mejorar en general</option>
+        <option value="duoc">Para ramo de Duoc</option>
+        <option value="angichic">Para AngiChic / negocio</option>
+        <option value="codigo">Para código / programación</option>
+        <option value="explicar">Para pedir explicaciones</option>
+        <option value="estudiar">Para estudiar</option>
+      </select>
+      <select id="mejora-tono">
+        <option value="cualquiera">Cualquier tono</option>
+        <option value="formal">Formal</option>
+        <option value="directo">Directo y corto</option>
+        <option value="didactico">Didáctico</option>
+      </select>
+      <button class="btn primary" onclick="mejorarPrompt()" id="btn-mejorar">Mejorar con IA ↗</button>
+    </div>
+    <div id="status-mejorar" class="status"></div>
+
+    <div id="resultado-section" style="display:none; margin-top:1.25rem;">
+      <div class="divider"></div>
+      <div class="label">Prompt mejorado</div>
+      <textarea class="result" id="resultado-prompt" readonly></textarea>
+      <div class="row" style="margin-top:8px;">
+        <button class="btn" onclick="copiarResultado()">Copiar</button>
+        <button class="btn" onclick="guardarResultado()">Guardar en biblioteca</button>
+      </div>
+      <div id="status-guardar" class="status"></div>
+    </div>
+
+    <div class="tip">
+      Tip: no importa si tu prompt está muy básico — la IA detecta tu intención y lo estructura con rol, tarea, contexto y formato.
+    </div>
+  </div>
+
+  <!-- Panel: Biblioteca -->
+  <div id="panel-biblioteca" class="panel">
+    <input type="text" class="search" placeholder="Buscar en mis prompts..." oninput="filtrarPrompts()" id="search-biblioteca">
+    <div id="lista-prompts"><div class="empty">Aún no tienes prompts guardados.<br>Mejora uno y guárdalo aquí.</div></div>
+  </div>
+
+  <!-- Panel: Plantillas -->
+  <div id="panel-plantillas" class="panel">
+    <div class="label" style="margin-bottom:10px;">Haz clic para cargar en el mejorador</div>
+    <div id="lista-plantillas"></div>
+  </div>
+</div>
+
+<script>
+const TEMPLATES = [
+  { cat: "Duoc UC", title: "Explicar concepto del ramo", text: "Estoy en el ramo [RAMO] de Duoc. Explícame [CONCEPTO] con ejemplos simples." },
+  { cat: "Duoc UC", title: "Resolver ejercicio de Java", text: "Tengo este ejercicio de Java en mi ramo DSY1103: [DESCRIPCIÓN]. Resuelve paso a paso y explica el código." },
+  { cat: "Duoc UC", title: "Preparar para prueba", text: "Tengo prueba de [RAMO] sobre [TEMA]. Hazme un resumen con los puntos clave y preguntas de práctica." },
+  { cat: "AngiChic", title: "Descripción de prenda para TikTok", text: "Tengo una prenda de ropa americana: [DESCRIPCIÓN]. Escribe una descripción corta y llamativa para TikTok Live." },
+  { cat: "AngiChic", title: "Respuesta a cliente", text: "Un cliente pregunta: '[PREGUNTA]'. Escribe una respuesta profesional y amigable para mi tienda de ropa online AngiChic." },
+  { cat: "AngiChic", title: "Caption para publicación", text: "Necesito un caption para TikTok sobre [TEMA/PRENDA]. Que sea dinámico y motive a comprar." },
+  { cat: "General", title: "Resumir texto largo", text: "Resume el siguiente texto en bullet points con los puntos más importantes: [TEXTO]" },
+  { cat: "General", title: "Mejorar redacción", text: "Mejora la redacción de este texto manteniendo el mismo significado: [TEXTO]" },
+  { cat: "General", title: "Comparar opciones", text: "Compara [OPCIÓN A] vs [OPCIÓN B] con una tabla que muestre ventajas, desventajas y para quién es mejor cada una." },
+];
+
+const STORAGE_KEY = 'maxi-prompts-v1';
+let savedPrompts = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+
+function saveToDB() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(savedPrompts));
+}
+
+function switchTab(name) {
+  document.querySelectorAll('.tab').forEach((t,i) => t.classList.toggle('active', ['mejorar','biblioteca','plantillas'][i]===name));
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.getElementById('panel-'+name).classList.add('active');
+  if (name==='biblioteca') renderBiblioteca();
+  if (name==='plantillas') renderPlantillas();
+}
+
+function updateCount() {
+  const v = document.getElementById('input-prompt').value;
+  document.getElementById('char-count').textContent = v.length + ' caracteres';
+}
+
+async function mejorarPrompt() {
+  const txt = document.getElementById('input-prompt').value.trim();
+  if (!txt) { setStatus('mejorar','Escribe un prompt primero.','err'); return; }
+  const apiKey = document.getElementById('api-key').value.trim();
+  if (!apiKey) { setStatus('mejorar','Ingresa tu API key de Anthropic arriba.','err'); return; }
+  const tipo = document.getElementById('mejora-tipo').value;
+  const tono = document.getElementById('mejora-tono').value;
+  const btn = document.getElementById('btn-mejorar');
+  btn.disabled = true; btn.innerHTML = '<span class="spin">↻</span> Mejorando...';
+  setStatus('mejorar','','');
+  document.getElementById('resultado-section').style.display = 'none';
+
+  const system = `Eres un experto en ingeniería de prompts para Claude. Tu tarea es mejorar el prompt del usuario haciéndolo más claro, específico y efectivo. Incluye cuando corresponda: rol, tarea, contexto, formato deseado. Devuelve SOLO el prompt mejorado, sin explicaciones ni comentarios. Tipo de uso: ${tipo}. Tono preferido: ${tono}.`;
+
+  try {
+    const res = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'x-api-key': apiKey, 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' },
+      body: JSON.stringify({ model: 'claude-sonnet-4-20250514', max_tokens: 1000, system, messages: [{ role: 'user', content: txt }] })
+    });
+    const data = await res.json();
+    if (data.error) throw new Error(data.error.message);
+    const mejorado = data.content?.map(c=>c.text||'').join('').trim();
+    if (!mejorado) throw new Error('Respuesta vacía');
+    document.getElementById('resultado-prompt').value = mejorado;
+    document.getElementById('resultado-section').style.display = 'block';
+    setStatus('mejorar','','');
+  } catch(e) {
+    setStatus('mejorar','Error: ' + (e.message || 'verifica tu API key e intenta de nuevo.'),'err');
+  }
+  btn.disabled = false; btn.innerHTML = 'Mejorar con IA ↗';
+}
+
+function setStatus(id, msg, type) {
+  const el = document.getElementById('status-'+id);
+  el.textContent = msg; el.className = 'status ' + type;
+}
+
+function copiarResultado() {
+  const v = document.getElementById('resultado-prompt').value;
+  navigator.clipboard.writeText(v).then(() => {
+    setStatus('guardar','Copiado al portapapeles.','ok');
+    setTimeout(()=>setStatus('guardar','',''),2000);
+  });
+}
+
+function guardarResultado() {
+  const v = document.getElementById('resultado-prompt').value.trim();
+  if (!v) return;
+  const tipo = document.getElementById('mejora-tipo').value;
+  const catMap = { general:'General', duoc:'Duoc UC', angichic:'AngiChic', codigo:'Código', explicar:'Explicación', estudiar:'Estudio' };
+  savedPrompts.unshift({ id: Date.now(), text: v, cat: catMap[tipo]||'General', date: new Date().toLocaleDateString('es-CL') });
+  saveToDB();
+  setStatus('guardar','Guardado en biblioteca.','ok');
+  setTimeout(()=>setStatus('guardar','',''),2000);
+}
+
+function renderBiblioteca(filtro='') {
+  const lista = document.getElementById('lista-prompts');
+  const filtered = savedPrompts.filter(p =>
+    p.text.toLowerCase().includes(filtro.toLowerCase()) ||
+    p.cat.toLowerCase().includes(filtro.toLowerCase())
+  );
+  if (!filtered.length) {
+    lista.innerHTML = '<div class="empty">No hay prompts' + (filtro?' que coincidan':'') + '.<br>' + (!filtro?'Mejora uno y guárdalo aquí.':'') + '</div>';
+    return;
+  }
+  lista.innerHTML = filtered.map(p => `
+    <div class="card" id="card-${p.id}">
+      <div class="card-title">
+        <span style="line-height:1.4">${esc(p.text.substring(0,90))}${p.text.length>90?'…':''}</span>
+        <span class="badge">${esc(p.cat)}</span>
+      </div>
+      <div style="font-size:11px; color:var(--text3); margin-top:2px;">${p.date}</div>
+      <div class="card-actions">
+        <button class="btn" onclick="copiarPrompt(${p.id})">Copiar</button>
+        <button class="btn" onclick="cargarEnMejorar(${p.id})">Editar ↗</button>
+        <button class="btn" style="margin-left:auto;color:var(--danger);" onclick="eliminarPrompt(${p.id})">Eliminar</button>
+      </div>
+    </div>`).join('');
+}
+
+function filtrarPrompts() {
+  renderBiblioteca(document.getElementById('search-biblioteca').value);
+}
+
+function copiarPrompt(id) {
+  const p = savedPrompts.find(x=>x.id===id);
+  if (p) navigator.clipboard.writeText(p.text);
+}
+
+function cargarEnMejorar(id) {
+  const p = savedPrompts.find(x=>x.id===id);
+  if (!p) return;
+  document.getElementById('input-prompt').value = p.text;
+  updateCount();
+  switchTab('mejorar');
+}
+
+function eliminarPrompt(id) {
+  savedPrompts = savedPrompts.filter(x=>x.id!==id);
+  saveToDB();
+  renderBiblioteca(document.getElementById('search-biblioteca').value);
+}
+
+function renderPlantillas() {
+  const el = document.getElementById('lista-plantillas');
+  const cats = [...new Set(TEMPLATES.map(t=>t.cat))];
+  el.innerHTML = cats.map(cat => `
+    <div class="cat-label">${cat}</div>
+    ${TEMPLATES.filter(t=>t.cat===cat).map(t=>`
+      <div class="tpl-card" onclick='usarPlantilla(${JSON.stringify(t.text)})'>
+        <div class="tpl-title">${t.title}</div>
+        <div class="tpl-preview">${t.text.substring(0,80)}…</div>
+      </div>`).join('')}
+  `).join('');
+}
+
+function usarPlantilla(text) {
+  document.getElementById('input-prompt').value = text;
+  updateCount();
+  switchTab('mejorar');
+}
+
+function esc(s) {
+  return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+renderPlantillas();
+renderBiblioteca();
+</script>
+</body>
+</html>
